@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>StudyZoo</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="claude:search" content="A study tracker with countdown, Pomodoro and stopwatch timers where an animal fills with water and turns happy. Has a study plan maker, a weekly routine, goals, streaks, statistics, levels and an animal zoo. Similar in genre to focus forest apps.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700&display=swap">
+<style>
+/* phone app: header, one active tab, bottom tab bar */
+:root{--bg:#eef6fb;--card:#fff;--fg:#14283a;--mute:#556b7e;--accent:#0b6e99;--on:#fff;--line:#cfe0ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1b2a;--card:#162a3d;--fg:#eaf4fb;--mute:#9fb6c9;--accent:#7dd3fc;--on:#06202e;--line:#29455e;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1b2a;--card:#162a3d;--fg:#eaf4fb;--mute:#9fb6c9;--accent:#7dd3fc;--on:#06202e;--line:#29455e;color-scheme:dark}
+[hidden]{display:none!important}body{margin:0}
+body{background:var(--bg);color:var(--fg);font:500 15px/1.45 Nunito,system-ui,sans-serif}
+main{max-width:440px;margin:auto;padding-block:16px 90px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.tab,.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+h1,h2{font-family:'Baloo 2',system-ui,sans-serif;margin:0;line-height:1.1}h1{font-size:28px}h2{font-size:18px}
+button,input,select{font:700 14px Nunito,system-ui,sans-serif;color:var(--fg);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0}
+button{cursor:pointer}button:disabled{opacity:.45}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.card{background:var(--card);border-radius:20px;padding:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.tank{text-align:center;justify-items:center}svg#pet{width:100%;max-width:270px;height:auto}
+#time{font:800 54px 'Baloo 2',system-ui,sans-serif;font-variant-numeric:tabular-nums;line-height:1}
+.sub{color:var(--mute);margin:0}
+ul{margin:0;padding:0;list-style:none}li{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;overflow-wrap:anywhere}li span{flex:1;min-width:0}
+.bar{height:10px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+.chart{display:flex;align-items:flex-end;gap:6px;height:120px}.chart div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--mute)}.chart i{width:100%;background:var(--accent);border-radius:6px 6px 0 0}
+.days label{font-size:12px;text-align:center}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:8px max(8px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+nav button{flex:1;max-width:100px;padding:9px 2px}
+.focus nav,.focus .hide{display:none}
+</style>
+<main>
+<div class="tab" id="t-timer">
+<header class="hide"><h1>StudyZoo</h1><p class="sub" id="head"></p></header>
+<div class="row hide" id="modes"><button data-m="timer">Countdown</button><button data-m="pomo">Pomodoro</button><button data-m="watch">Stopwatch</button></div>
+<div class="hide stack" id="setup">
+<select id="preset" aria-label="Timer length"><option value="120">Lion · 120 min</option><option value="90">Tiger · 90 min</option><option value="60">Wolf · 60 min</option><option value="45">Cat · 45 min</option><option value="25" selected>Red panda · 25 min</option><option value="15">Axolotl · 15 min</option><option value="0">Custom time</option></select>
+<input id="custom" type="number" min="1" max="480" value="30" aria-label="Custom minutes" hidden>
+<div class="row" id="pomoset"><label>Focus min <input id="pf" type="number" min="1" max="180" value="25" size="4"></label><label>Break min <input id="pb" type="number" min="1" max="60" value="5" size="4"></label></div>
+</div>
+<section class="card tank"><h2 id="name"></h2><svg id="pet" viewBox="0 0 240 240" role="img"></svg><div id="time"></div><p class="sub" id="mood" aria-live="polite"></p></section>
+<input class="hide" id="subject" placeholder="Subject (e.g. Political Science)" maxlength="30">
+<div class="row"><button id="go" class="primary">Start</button><button id="stop">Reset</button><button id="full">Focus mode</button></div>
+<label class="sub hide"><input type="checkbox" id="demo"> Demo: countdown finishes in 10 seconds (not saved)</label>
+</div>
+
+<div class="tab" id="t-plan" hidden>
+<h1>Plan</h1>
+<form class="card" id="pform"><h2>Make a study plan</h2>
+<input id="psubs" placeholder="Subjects, separated by commas" required>
+<div class="row"><label>Exam date <input id="pdate" type="date" required></label><label>Hours per day <input id="phrs" type="number" min="0.5" max="14" step="0.5" value="3" required></label></div>
+<button class="primary">Create plan</button><p class="sub" id="pinfo"></p><ul id="plist"></ul></form>
+<form class="card" id="rform"><h2>Daily routine</h2>
+<input id="rname" placeholder="Task (e.g. Revise history)" maxlength="40" required>
+<div class="row"><label>Time <input id="rtime" type="time" value="06:00" required></label><label>Minutes <input id="rmin" type="number" min="5" max="240" value="45" required></label></div>
+<div class="row days" id="rdays"></div>
+<button class="primary">Add to routine</button></form>
+<section class="card"><h2>Today's routine</h2><ul id="rtoday"></ul></section>
+<section class="card"><h2>All routine tasks</h2><ul id="rall"></ul></section>
+</div>
+
+<div class="tab" id="t-stats" hidden>
+<h1>Stats</h1>
+<section class="card"><h2>Daily goal</h2><p class="sub" id="gtext"></p><div class="bar"><i id="gbar"></i></div><label>Goal in minutes <input id="goal" type="number" min="10" max="900" step="10"></label></section>
+<section class="card"><h2>Last 7 days (minutes)</h2><div class="chart" id="week"></div></section>
+<section class="card"><h2>Last 5 weeks (minutes)</h2><div class="chart" id="weeks"></div></section>
+<section class="card"><h2>By subject (30 days)</h2><ul id="subs"></ul></section>
+<form class="card" id="lform"><h2>Log a past session</h2><div class="row"><input id="lsub" placeholder="Subject" maxlength="30" required><input id="lmin" type="number" min="1" max="600" placeholder="Minutes" required></div><button>Add session</button></form>
+<section class="card"><h2>History</h2><ul id="hist"></ul></section>
+</div>
+
+<div class="tab" id="t-zoo" hidden>
+<h1>My zoo</h1>
+<section class="card"><h2 id="level"></h2><div class="bar"><i id="xpbar"></i></div><p class="sub" id="xptext"></p></section>
+<section class="card"><ul id="zoo"></ul></section>
+<section class="card"><h2>Achievements</h2><ul id="ach"></ul></section>
+</div>
+<div class="tab" id="t-friends" hidden>
+<h1>Friends</h1>
+<section class="card"><p class="sub" id="who">Online features are not set up yet.</p><button id="auth" class="primary" hidden>Sign in with Google</button></section>
+<div class="stack" id="online" hidden>
+<form class="card" id="cform"><h2>Create a group</h2><input id="gname" placeholder="Group name" maxlength="30" required><button class="primary">Create</button></form>
+<form class="card" id="jform"><h2>Join a group</h2><input id="gcode" placeholder="Invite code" maxlength="8" required><button>Join</button></form>
+<section class="card" id="gbox" hidden><h2 id="gtitle"></h2><p class="sub">Invite code: <b id="code"></b></p><ul id="board"></ul><button id="leave">Leave group</button></section>
+<p class="sub" id="msg" aria-live="polite"></p>
+</div>
+</div>
+</main>
+<nav><button data-t="timer">Timer</button><button data-t="plan">Plan</button><button data-t="stats">Stats</button><button data-t="zoo">Zoo</button><button data-t="friends">Friends</button></nav>
+<script>
+const C=(x,y,r,a)=>`<circle cx="${x}" cy="${y}" r="${r}" ${a||''}/>`;
+const E=(x,y,a,b,r,at)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" transform="rotate(${r||0} ${x} ${y})" ${at||''}/>`;
+const P=(d,a)=>`<path d="${d}" ${a||''}/>`;
+const both=h=>h+`<g transform="matrix(-1 0 0 1 240 0)">${h}</g>`;
+const spikes=(cx,cy,R,r,n)=>{let d='';for(let i=0;i<n*2;i++){const a=i*Math.PI/n,k=i%2?r:R+(i%4?0:5);d+=(i?'L':'M')+(cx+k*Math.cos(a)).toFixed(1)+' '+(cy+k*Math.sin(a)).toFixed(1)}return P(d+'Z')};
+const chest=E(120,200,58,36);
+const ears=d=>P(d)+P(d,'transform="matrix(-1 0 0 1 240 0)"');
+const nose=(y,c)=>P(`M108 ${y}q12-7 24 0q-3 11-12 13q-9-2-12-13z`,`fill="${c}"`)+E(115,y,4,2,-15,'fill="#fff" opacity=".5"')+P(`M120 ${y+13}v8`,'stroke="#3a2a26" stroke-width="2.5"');
+const whisk=both(P('M92 148L36 138M92 154L34 156M94 160L42 174','stroke="#fff" stroke-width="1.6" fill="none" opacity=".9"'));
+const muzzle=(y,a,b)=>both(E(120-a*.55,y,a*.75,b,0,'fill="url(#white)"'))+E(120,y+b*.7,a*.7,b*.7,0,'fill="url(#white)"');
+/* c = light, base, dark fur. Highest tier last. */
+const PETS=[
+{m:15,n:'Axolotl',c:['#ffe3ec','#ffa9c4','#c9668a'],iris:'#3b2340',
+ s:both(E(52,76,34,9,32)+E(42,108,32,8,6)+E(56,138,28,8,-20))+chest+E(120,118,72,60),
+ x:both(E(52,76,24,3,32,'fill="#e85d8a"')+E(42,108,22,3,6,'fill="#e85d8a"')),my:152},
+{m:25,n:'Red panda',c:['#ffb980','#e2672c','#8c3312'],iris:'#4a2410',
+ s:ears('M58 96Q36 30 56 34Q84 40 108 62Z')+chest+spikes(120,116,74,67,22),
+ x:both(P('M62 76Q52 46 60 46Q76 52 88 64Z','fill="url(#white)"')+E(92,84,13,8,-20,'fill="url(#white)"')+P('M84 118Q70 140 62 156Q84 152 100 138Z','fill="url(#white)"'))+muzzle(148,30,20)+nose(132,'#2a1714'),my:156},
+{m:45,n:'Cat',c:['#d9dde6','#9aa3b5','#4d556b'],iris:'#5fd068',slit:1,
+ s:ears('M54 104L50 24Q60 20 110 60Z')+chest+E(120,118,72,62)+both(P('M60 108L36 146L66 140L54 166L90 160Z')),
+ x:both(P('M62 76L60 40L96 62Z','fill="#ffb3bd"'))+P('M120 58v26M104 62l6 20M136 62l-6 20','stroke="#3f465c" stroke-width="6" stroke-linecap="round" fill="none"')+muzzle(146,28,19)+nose(134,'#f0798c')+whisk,my:156},
+{m:60,n:'Wolf',c:['#c3ccd6','#6f7d8f','#2b3442'],iris:'#ffc22e',
+ s:ears('M56 110L46 14Q66 22 108 66Z')+chest+spikes(120,122,76,64,16),
+ x:both(P('M60 74L55 30L92 64Z','fill="#2b3442"')+P('M64 68L60 40L84 62Z','fill="#d8c9c0"')+P('M46 126Q78 118 108 124L120 186Q72 180 46 126Z','fill="url(#white)"')+E(94,86,14,6,18,'fill="url(#white)"'))+P('M108 72L120 56L132 72L134 140L106 140Z','fill="#596678" opacity=".8"')+muzzle(150,30,21)+nose(134,'#151a22'),my:160},
+{m:90,n:'Tiger',c:['#ffc46b','#f28a12','#9c4700'],iris:'#f6d02f',
+ s:ears('M50 92Q34 34 66 36Q90 38 98 66Z')+chest+spikes(120,120,86,73,18),
+ x:both(E(65,56,13,13,0,'fill="#2b1a12"')+E(66,59,8,8,0,'fill="#ffe7d2"')+E(92,84,15,9,-18,'fill="url(#white)"')+P('M44 114Q62 150 112 134L112 172Q62 176 44 114Z','fill="url(#white)"')+P('M36 100L78 112L42 116ZM36 134L76 134L46 148ZM66 58L90 76L60 70ZM74 198L98 196L82 210Z','fill="#1f130c"'))+P('M114 50L120 86L126 50ZM96 58L110 80L108 58ZM144 58L130 80L132 58Z','fill="#1f130c"')+muzzle(148,32,21)+nose(132,'#c2566a')+whisk,my:158},
+{m:120,n:'Lion',c:['#ffd98a','#e0a13c','#8a5510'],iris:'#e8952a',king:1,
+ s:spikes(120,118,114,96,22)+chest,
+ x:P('','')+`<g fill="url(#mane)">${spikes(120,120,104,86,26)}</g><g fill="url(#mane2)">${spikes(120,122,86,72,20)}</g>`+both(C(74,72,19,'fill="url(#fur)"')+C(74,74,10,'fill="#6b3a12"'))+E(120,122,56,62,0,'fill="url(#fur)"')+muzzle(150,30,21)+nose(132,'#5a2d1f')+whisk,my:159}
+];
+const tierFor=m=>PETS.reduce((t,p,i)=>p.m<=m?i:t,0);
+const grad=(id,c,cx,cy)=>`<radialGradient id="${id}" cx="${cx||.38}" cy="${cy||.3}" r=".75"><stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></radialGradient>`;
+function fur(c){let h='';for(let i=0;i<420;i++){const x=(i*97)%236+2,y=(i*57+(i%7)*13)%232+4,dx=(x-120)/16,dy=(y-110)/16;h+=`M${x} ${y}l${dx.toFixed(1)} ${(dy+3).toFixed(1)}`}return P(h,`stroke="${c}" stroke-width="1" fill="none" opacity=".28"`)}
+function drawPet(p){
+ const eye=x=>E(x,108,15,14,0,'fill="#1a1210"')+C(x,108,12,`fill="${p.iris}"`)+(p.slit?E(x,108,4,11,0,'fill="#0b0b0b"'):C(x,108,6.5,'fill="#0b0b0b"'))+C(x+4,103,4,'fill="#fff"')+C(x-4,113,2,'fill="#fff" opacity=".7"');
+ $('pet').innerHTML=`<defs><clipPath id="clip">${p.s}</clipPath>${grad('fur',p.c)}${grad('white',['#ffffff','#f4ece4','#c4b5a8'])}${grad('mane',['#c9741f','#8f4a12','#4a2106'],.5,.4)}${grad('mane2',['#eda83f','#b86a1c','#6e360b'],.5,.35)}<filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-opacity=".35"/></filter></defs>
+ <ellipse cx="120" cy="232" rx="78" ry="7" fill="#000" opacity=".18"/>
+ <g filter="url(#shadow)"><g fill="url(#${p.king?'mane':'fur'})">${p.s}</g></g>
+ ${p.x}<g clip-path="url(#clip)">${fur(p.c[2])}
+ <g id="water"><path d="M-80 0q20-10 40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0t40 0V300H-80z" fill="#1fb6ff" opacity=".34"><animateTransform attributeName="transform" type="translate" from="0 0" to="80 0" dur="3s" repeatCount="indefinite"/></path></g></g>
+ ${eye(94)}${eye(146)}
+ <g stroke="#2a1a14" stroke-width="4" stroke-linecap="round"><path id="browL" d="M80 90L106 90"/><path id="browR" d="M134 90L160 90"/></g>
+ <g id="blush" fill="#ff5c8a">${E(72,134,11,7)}${E(168,134,11,7)}</g>
+ <path id="tear" d="M90 122q-9 15 0 18q9-3 0-18z" fill="#4cc4ff" stroke="#fff" stroke-width="1.5"/>
+ <path id="mouth" fill="none" stroke="#3a201c" stroke-width="4.5" stroke-linecap="round"/>`;
+}
+
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}window.onSave?.(k)};
+let log=load('pp-log',[]),routine=load('pp-routine',[]),plan=load('pp-plan',null),run=load('pp-run3',null),mode=run?run.mode:'timer',flash='',shown=-1,audio;
+const key=(d=new Date())=>d.toDateString(),ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d};
+const num=(id,d)=>{const e=$(id),v=Math.round(+e.value)||d;return Math.min(+e.max,Math.max(1,v))};
+const focusMin=()=>mode==='pomo'?num('pf',25):+$('preset').value||num('custom',30);
+const sum=a=>Math.round(a.reduce((t,e)=>t+e.m,0));
+function el(tag,text,a){const e=document.createElement(tag);if(text!=null)e.textContent=text;Object.assign(e,a);return e}
+function item(text,...btns){const li=el('li');li.append(el('span',text),...btns);return li}
+function list(id,rows,empty){$(id).replaceChildren(...(rows.length?rows:[item(empty)]))}
+function beep(){try{[0,.35,.7].forEach(t=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.2)})}catch{}}
+function record(subject,m,pet,at){log.push({d:key(new Date(at)),t:at,s:subject,m,p:pet});save('pp-log',log);stats()}
+const elapsed=()=>run?run.done+(run.since?Date.now()-run.since:0):0;
+function view(){
+ const e=elapsed();let p,f,ms,m;
+ if(mode==='watch'){const min=e/60000,next=[...PETS].find(x=>x.m>min)||PETS.at(-1),prev=[...PETS].reverse().find(x=>x.m<=min);p=next;const a=prev?prev.m:0;f=Math.min(1,(min-a)/((next.m-a)||1));ms=e;m=next.m}
+ else{const total=run?run.total:focusMin()*60000;m=total/60000;p=PETS[tierFor(run&&run.demo?run.pm:run&&run.brk?run.fm:m)];f=run?Math.min(1,e/total):0;ms=Math.max(0,total-e)}
+ return{p,f,ms,m}
+}
+function tick(){
+ if(run&&run.mode!=='watch'&&elapsed()>=run.total)finish();
+ const{p,f,ms,m}=view(),i=PETS.indexOf(p);
+ if(shown!==i){shown=i;drawPet(p)}
+ const s=mode==='watch'?Math.floor(ms/1000):Math.ceil(ms/1000),h=Math.floor(s/3600);
+ $('time').textContent=(h?h+':':'')+String(Math.floor(s/60)%60).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+ $('name').textContent=run&&run.brk?'Break time':mode==='watch'?'Filling up: '+p.n+' at '+m+' min':p.n+(p.king?' (Top achievement)':'');
+ const ff=run&&run.brk?1:f,my=p.my+12,b=(1-ff)*9;
+ $('water').setAttribute('transform',`translate(0 ${240-ff*215})`);
+ $('mouth').setAttribute('d',`M104 ${my}Q120 ${my-13+ff*29} 136 ${my}`);
+ $('browL').setAttribute('d',`M80 92L106 ${92-b}`);$('browR').setAttribute('d',`M134 ${92-b}L160 92`);
+ $('tear').style.opacity=ff<.35?1:0;$('blush').style.opacity=Math.max(0,ff-.4)*.9;
+ $('mood').textContent=run&&run.brk?'Relax. Your pal is happy.':flash||(ff<.01?p.n+' is a little sad. Press Start.':ff<.35?'The water is starting to rise...':ff<.7?'Mood is getting better.':'Almost there!');
+}
+function controls(){
+ $('go').textContent=run?(run.since?'Pause':'Resume'):'Start';
+ $('stop').textContent=run&&mode==='watch'?'Finish and save':run&&run.brk?'Skip break':'Reset';
+ [...$('modes').children].forEach(b=>{b.setAttribute('aria-pressed',b.dataset.m===mode);b.disabled=!!run});
+ $('preset').hidden=mode!=='timer';$('custom').hidden=mode!=='timer'||$('preset').value!=='0';$('pomoset').hidden=mode!=='pomo';
+ ['preset','custom','pf','pb','demo'].forEach(i=>$(i).disabled=!!run);
+}
+function keep(){save('pp-run3',run);controls();tick()}
+function finish(){
+ const r=run;run=null;beep();
+ if(r.brk){flash='Break over. Ready for the next round?'}
+ else{
+  const m=r.total/60000,p=PETS[tierFor(r.demo?r.pm:m)];
+  if(!r.demo)record(r.subject,m,p.n,Date.now());
+  flash=p.n+' is super happy!'+(r.demo?' (Demo)':' Added to your zoo.');
+  if(r.mode==='pomo'){const t=r.bm*60000;run={mode:'pomo',brk:1,fm:m,total:t,done:0,since:Date.now(),subject:r.subject}}
+ }
+ keep();if(r.demo&&!r.brk){$('time').textContent='00:00';}
+}
+$('go').onclick=()=>{
+ try{audio=audio||new AudioContext();audio.resume()}catch{}
+ flash='';
+ if(!run){const demo=$('demo').checked&&mode!=='watch';run={mode,demo,pm:focusMin(),total:demo?10000:focusMin()*60000,bm:num('pb',5),done:0,since:Date.now(),subject:$('subject').value.trim()||'General'}}
+ else if(run.since){run.done=elapsed();run.since=0}else run.since=Date.now();
+ keep();
+};
+$('stop').onclick=()=>{
+ if(run&&run.mode==='watch'){const m=Math.floor(elapsed()/60000);if(m>=1){const p=m>=15?PETS[tierFor(m)].n:null;record(run.subject,m,p,Date.now());flash='Saved '+m+' min.'}else flash='Under 1 minute, not saved.'}else flash='';
+ run=null;keep();
+};
+$('full').onclick=()=>{const on=document.body.classList.toggle('focus');$('full').textContent=on?'Exit focus':'Focus mode'};
+$('modes').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;flash='';controls();tick()}};
+['preset','custom','pf'].forEach(i=>$(i).oninput=()=>{flash='';controls();tick()});
+
+/* plan and routine */
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+DAYS.forEach((d,i)=>{const l=el('label',d);l.append(el('br'),el('input',null,{type:'checkbox',value:i,checked:true}));$('rdays').append(l)});
+function startTask(name,min){
+ if(run){go('timer');flash='Finish or reset the current timer first.';tick();return}
+ mode='timer';$('preset').value='0';$('custom').value=min;$('subject').value=name.slice(0,30);$('demo').checked=false;flash='';controls();tick();go('timer');
+}
+function plans(){
+ if(!plan){$('pinfo').textContent='Add your subjects and exam date to get a daily split.';$('plist').replaceChildren();return}
+ const today=new Date();today.setHours(0,0,0,0);
+ const left=Math.round((new Date(plan.date+'T00:00')-today)/864e5),total=Math.round(plan.hrs*60),n=plan.subs.length;
+ if(left<=0){$('pinfo').textContent='The exam date has arrived. Create a new plan when you need one.';$('plist').replaceChildren();return}
+ const revise=left<=7,day=Math.floor(Date.now()/864e5),per=Math.min(n,Math.max(1,Math.floor(total/45))),mins=Math.round(total/per);
+ $('pinfo').textContent=left+' days left. '+(revise?'Last week: revision only.':"Today's subjects:");
+ list('plist',Array.from({length:per},(_,i)=>{const s=plan.subs[(day*per+i)%n],name=(revise?'Revise ':'')+s;return item(name+' · '+mins+' min',el('button','Start',{type:'button',onclick:()=>startTask(s,mins)}))}),'');
+}
+$('pform').onsubmit=e=>{e.preventDefault();const subs=$('psubs').value.split(',').map(x=>x.trim()).filter(Boolean);if(!subs.length)return;plan={subs,date:$('pdate').value,hrs:+$('phrs').value};save('pp-plan',plan);plans()};
+function routines(){
+ const t=key(),w=new Date().getDay(),sorted=[...routine].sort((a,b)=>a.time.localeCompare(b.time));
+ list('rtoday',sorted.filter(r=>r.days.includes(w)).map(r=>{const c=el('input',null,{type:'checkbox',checked:r.doneOn===t,ariaLabel:'Done: '+r.name,onchange:()=>{r.doneOn=c.checked?t:'';save('pp-routine',routine)}});const li=item(r.time+'  '+r.name+' · '+r.min+' min',el('button','Start',{onclick:()=>startTask(r.name,r.min)}));li.prepend(c);return li}),'Nothing planned for today.');
+ list('rall',sorted.map(r=>item(r.time+'  '+r.name+' ('+r.days.map(d=>DAYS[d]).join(', ')+')',el('button','Remove',{onclick:()=>{routine.splice(routine.indexOf(r),1);save('pp-routine',routine);routines()}}))),'Your routine is empty. Add a task above.');
+}
+$('rform').onsubmit=e=>{e.preventDefault();const days=[...$('rdays').querySelectorAll('input:checked')].map(c=>+c.value);if(!days.length)return;routine.push({name:$('rname').value.trim(),time:$('rtime').value,min:+$('rmin').value,days});save('pp-routine',routine);$('rname').value='';routines()};
+
+/* stats and zoo */
+function streak(){const days=new Set(log.map(e=>e.d));let n=0,i=days.has(key())?0:1;while(days.has(key(ago(i++))))n++;return n}
+function chart(id,data){const max=Math.max(1,...data.map(d=>d[1]));$(id).replaceChildren(...data.map(([l,v])=>{const d=el('div'),bar=el('i');bar.style.height=v/max*70+'%';d.append(el('span',v),bar,el('span',l));return d}))}
+function stats(){
+ const today=sum(log.filter(e=>e.d===key())),goal=load('pp-goal',120),st=streak();
+ $('head').textContent='Today '+today+' min · Streak '+st+(st===1?' day':' days');
+ $('gtext').textContent=today+' of '+goal+' min'+(today>=goal?'. Goal complete!':'');$('gbar').style.width=Math.min(100,today/goal*100)+'%';$('goal').value=goal;
+ const byDay=i=>sum(log.filter(e=>e.d===key(ago(i))));
+ chart('week',[6,5,4,3,2,1,0].map(i=>[DAYS[ago(i).getDay()],byDay(i)]));
+ chart('weeks',[4,3,2,1,0].map(w=>[w?w+'w ago':'This',[0,1,2,3,4,5,6].reduce((t,i)=>t+byDay(w*7+i),0)]));
+ const month=new Set(Array.from({length:30},(_,i)=>key(ago(i)))),by={};
+ log.filter(e=>month.has(e.d)).forEach(e=>by[e.s]=(by[e.s]||0)+e.m);
+ list('subs',Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>item(k,el('b',Math.round(v)+' min'))),'No study time yet.');
+ list('hist',log.map((e,i)=>[e,i]).sort((a,b)=>new Date(b[0].d)-new Date(a[0].d)).slice(0,30).map(([e,i])=>item(e.d.slice(0,10)+' · '+e.s+' · '+Math.round(e.m)+' min',el('button','Delete',{onclick:()=>{save('pp-del',[...load('pp-del',[]),log[i].t]);log.splice(i,1);save('pp-log',log);stats()}}))),'No sessions yet.');
+ const xp=sum(log),lv=Math.floor(xp/300)+1;
+ $('level').textContent='Level '+lv;$('xpbar').style.width=(xp%300)/3+'%';$('xptext').textContent=xp+' XP (1 min = 1 XP). '+(300-xp%300)+' XP to next level.';
+ list('zoo',[...PETS].reverse().map(p=>{const n=log.filter(e=>e.p===p.n).length;return item(p.n+' · '+p.m+' min',el('b',n?'× '+n:'Locked'))}),'');
+ list('ach',[['First session',log.length>=1],['3-day streak',st>=3],['7-day streak',st>=7],['10 hours studied',xp>=600],['100 hours studied',xp>=6000],['Lion tamer',log.some(e=>e.p==='Lion')]].map(([n,ok])=>item(n,el('b',ok?'Unlocked':'Locked'))),'');
+}
+$('goal').onchange=()=>{save('pp-goal',num('goal',120));stats()};
+$('lform').onsubmit=e=>{e.preventDefault();record($('lsub').value.trim(),+$('lmin').value,null,Date.now());$('lform').reset()};
+function go(t){document.querySelectorAll('[data-t]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.t===t);$('t-'+b.dataset.t).hidden=b.dataset.t!==t});if(t==='plan'){plans();routines()}if(t==='stats'||t==='zoo')stats()}
+document.querySelector('nav').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};
+if(plan){$('psubs').value=plan.subs.join(', ');$('pdate').value=plan.date;$('phrs').value=plan.hrs}
+if(run){$('subject').value=run.subject;$('demo').checked=!!run.demo;if(mode==='timer'){$('preset').value='0';$('custom').value=run.pm}}
+stats();controls();go('timer');tick();setInterval(tick,250);
+</script>
+<script type="module" src="online.js"></script>
+
+</html>
