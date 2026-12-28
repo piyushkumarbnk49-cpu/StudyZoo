@@ -18,15 +18,19 @@ jobs:
       - name: Restore signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD_RAW: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             # Use only the key line, in case text below it was pasted along with it.
             printf %s "$KEYSTORE_BASE64" | grep -m1 '^MIIK' | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/key.p12"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"
+            # The password is 24 hex characters; ignore any label or spaces pasted around it.
+            pw=$(printf %s "$KEYSTORE_PASSWORD_RAW" | grep -oE '[0-9a-f]{24}' | head -n1 || true)
+            if [ -z "$pw" ]; then echo "::error::KEYSTORE_PASSWORD secret does not contain the password"; exit 1; fi
+            echo "::add-mask::$pw"
+            echo "KEYSTORE_PASSWORD=$pw" >> "$GITHUB_ENV"
           fi
       - name: Build
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle -p android assembleRelease
       - name: Publish APK
         env:
