@@ -106,8 +106,15 @@ async function start() {
     stop?.(); stop = null;
     try { await F.deleteDoc(meRef(code)); save('pp-group', ''); watch(); } catch { say('Could not leave. Try again.'); watch(); }
   };
-  $('auth').onclick = () => (user ? A.signOut(auth) : A.signInWithPopup(auth, new A.GoogleAuthProvider()))
-    .catch(() => { $('who').textContent = 'Sign-in did not finish. Try again.'; });
+  const failed = () => { $('who').textContent = 'Sign-in did not finish. Try again.'; };
+  // Google blocks popup sign-in inside app web views, so the Android app signs in natively.
+  window.nativeGoogleToken = token => A.signInWithCredential(auth, A.GoogleAuthProvider.credential(token)).catch(failed);
+  $('auth').onclick = () => {
+    if (user) return A.signOut(auth).catch(failed);
+    if (!window.StudyZooNative) return A.signInWithPopup(auth, new A.GoogleAuthProvider()).catch(failed);
+    if (!config.webClientId) { $('who').textContent = 'App sign-in is not set up yet.'; return; }
+    window.StudyZooNative.signIn(config.webClientId);
+  };
 
   $('auth').hidden = false;
   A.onAuthStateChanged(auth, async u => {

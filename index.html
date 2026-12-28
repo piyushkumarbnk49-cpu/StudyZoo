@@ -48,6 +48,7 @@ nav button{flex:1;max-width:100px;padding:9px 2px}
 <section class="card tank"><h2 id="name"></h2><svg id="pet" viewBox="0 0 240 240" role="img"></svg><div id="time"></div><p class="sub" id="mood" aria-live="polite"></p></section>
 <input class="hide" id="subject" placeholder="Subject (e.g. Political Science)" maxlength="30">
 <div class="row"><button id="go" class="primary">Start</button><button id="stop">Reset</button><button id="full">Focus mode</button></div>
+<button class="hide" id="apps" hidden>Choose apps to block</button>
 <label class="sub hide"><input type="checkbox" id="demo"> Demo: countdown finishes in 10 seconds (not saved)</label>
 </div>
 
@@ -145,7 +146,10 @@ function drawPet(p){
 
 const $=id=>document.getElementById(id);
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}window.onSave?.(k)};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}if(k==='pp-run3')native(v);window.onSave?.(k)};
+// Tells the Android app when to block apps and when to ring. Does nothing in a browser.
+function native(r){const a=window.StudyZooNative;if(!a)return;const on=r&&r.since,end=on?r.since+r.total-r.done:0;
+ a.session(on&&!r.brk?(r.mode==='watch'?r.since+8*36e5:end):0,on&&r.mode!=='watch'?end:0,!!(r&&r.brk))}
 let log=load('pp-log',[]),routine=load('pp-routine',[]),plan=load('pp-plan',null),run=load('pp-run3',null),mode=run?run.mode:'timer',flash='',shown=-1,audio;
 const key=(d=new Date())=>d.toDateString(),ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return d};
 const num=(id,d)=>{const e=$(id),v=Math.round(+e.value)||d;return Math.min(+e.max,Math.max(1,v))};
@@ -260,6 +264,7 @@ function go(t){document.querySelectorAll('[data-t]').forEach(b=>{b.setAttribute(
 document.querySelector('nav').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};
 if(plan){$('psubs').value=plan.subs.join(', ');$('pdate').value=plan.date;$('phrs').value=plan.hrs}
 if(run){$('subject').value=run.subject;$('demo').checked=!!run.demo;if(mode==='timer'){$('preset').value='0';$('custom').value=run.pm}}
+if(window.StudyZooNative){$('apps').hidden=false;$('apps').onclick=()=>StudyZooNative.blockedApps();native(run)}
 stats();controls();go('timer');tick();setInterval(tick,250);
 </script>
 <script type="module" src="online.js"></script>
