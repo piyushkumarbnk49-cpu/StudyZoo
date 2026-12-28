@@ -1,6 +1,6 @@
 #!/bin/bash
 # Opens the app on an emulator, taps Friends > Sign in with Google, and prints any crash.
-adb install StudyZoo.apk
+adb install -g StudyZoo.apk
 adb logcat -c
 adb shell am start -W -n com.studyzoo.app/.MainActivity
 sleep 25
