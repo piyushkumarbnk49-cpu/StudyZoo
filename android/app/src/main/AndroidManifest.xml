@@ -9,7 +9,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
-    <application android:label="StudyZoo" android:icon="@drawable/icon" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+    <application android:label="StudyZoo" android:icon="@mipmap/icon" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
