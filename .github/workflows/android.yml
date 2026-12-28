@@ -37,5 +37,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk StudyZoo.apk
+          # Test build without the accessibility service, to find out whether a phone is refusing it.
+          sed -i '/<service android:name=".BlockerService"/,/<\/service>/d' android/app/src/main/AndroidManifest.xml
+          gradle -p android assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk StudyZoo-test.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest StudyZoo.apk --title "StudyZoo Android" --notes "Install StudyZoo.apk on your phone."
+          gh release create latest StudyZoo.apk StudyZoo-test.apk --title "StudyZoo Android" --notes "Install StudyZoo.apk on your phone."
+  install-check:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Allow emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Download APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download latest -R ${{ github.repository }} -p StudyZoo.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          script: |
+            adb install StudyZoo.apk
+            adb shell am start -W -n com.studyzoo.app/.MainActivity
+            sleep 20
+            adb shell pidof com.studyzoo.app
