@@ -20,12 +20,8 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            # Say what is wrong with a bad secret without ever printing it.
-            clean=$(printf %s "$KEYSTORE_BASE64" | tr -d '[:space:]')
-            bad=$(printf %s "$clean" | tr -d 'A-Za-z0-9+/=')
-            case "$clean" in MIIK*) start=ok ;; *) start=wrong ;; esac
-            echo "Secret check: length ${#clean} (expected 3432), start $start, invalid characters ${#bad}"
-            printf %s "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/key.p12"
+            # Use only the key line, in case text below it was pasted along with it.
+            printf %s "$KEYSTORE_BASE64" | grep -m1 '^MIIK' | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/key.p12"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/key.p12" >> "$GITHUB_ENV"
           fi
       - name: Build
